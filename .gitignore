@@ -1,0 +1,29 @@
+node_modules/
+.next/
+out/
+build/
+
+# База данных SQLite
+*.db
+*.db-journal
+prisma/*.db
+prisma/*.db-journal
+
+# Загруженные файлы студентов и материалы уроков
+storage/
+
+# Локальная почта в dev
+.mail/
+
+.env
+.env.local
+.env*.local
+
+*.tsbuildinfo
+next-env.d.ts
+
+# Сид, собранный для контейнера — артефакт сборки, а не исходник
+prisma/seed.mjs
+
+.DS_Store
+Thumbs.db

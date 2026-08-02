@@ -1,0 +1,215 @@
+@import 'tailwindcss';
+
+/*
+ * Дизайн-система MSA Consulting.
+ *
+ * Палитра выведена из брендбука: бордовый #540016 и золотой #dba360. Все
+ * нейтральные оттенки имеют бордовый подтон — серого в чистом виде в системе
+ * нет, иначе интерфейс распадается на «фирменные пятна» и «обычный сайт».
+ */
+
+@theme {
+  /* Бренд */
+  --color-burgundy: #540016;
+  --color-burgundy-deep: #3d0010;
+  --color-burgundy-soft: #7a2036;
+  --color-gold: #dba360;
+  --color-gold-deep: #b8813f;
+  --color-gold-soft: #f3e3cd;
+
+  /* Поверхности и текст */
+  --color-paper: #fbf7f6;
+  --color-surface: #ffffff;
+  --color-surface-sunk: #f5efec;
+  --color-line: #e9ded8;
+  --color-line-strong: #d8c7bf;
+  /* Границы полей ввода темнее разделителей: на тёплой бумаге поле с тонкой
+     светлой рамкой визуально исчезает и перестаёт читаться как поле */
+  --color-field: #c6ada2;
+  --color-ink: #241416;
+  --color-ink-muted: #6b5b5e;
+  --color-ink-faint: #9c8a8c;
+
+  /* Статусы. Приглушённые деловые оттенки вместо светофора */
+  --color-status-approved: #4a6741;
+  --color-status-approved-bg: #eaf0e6;
+  --color-status-revision: #b5502e;
+  --color-status-revision-bg: #fbeade;
+  --color-status-review: #b8813f;
+  --color-status-review-bg: #f9eeda;
+  --color-status-overdue: #540016;
+  --color-status-overdue-bg: #f6e4e7;
+
+  /* Типографика */
+  --font-display: var(--font-literata), Georgia, 'Times New Roman', serif;
+  --font-sans: var(--font-manrope), system-ui, -apple-system, sans-serif;
+
+  /* Шкала интервалов: осознанные ступени вместо произвольных значений Tailwind */
+  --spacing-section: clamp(2.5rem, 2rem + 2.5vw, 4.5rem);
+  --spacing-block: clamp(1.5rem, 1.25rem + 1vw, 2.5rem);
+
+  /* Тени с бордовым подтоном — серая тень на тёплой бумаге выглядит грязью */
+  --shadow-raised: 0 1px 2px rgb(84 0 22 / 0.05), 0 8px 24px -12px rgb(84 0 22 / 0.14);
+  --shadow-float: 0 2px 4px rgb(84 0 22 / 0.06), 0 20px 48px -16px rgb(84 0 22 / 0.22);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: 'tnum' 0;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Крупный текст в антикве идёт плотнее, иначе заголовок «рассыпается» */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  /* Видимый фокус обязателен: половина работы со сдачей ДЗ идёт с клавиатуры */
+  :focus-visible {
+    outline: 2px solid var(--color-gold-deep);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+
+  ::selection {
+    background-color: var(--color-gold-soft);
+    color: var(--color-burgundy);
+  }
+
+  /* Даты, проценты и счётчики не должны «прыгать» при обновлении */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  /*
+   * Надзаголовок с золотой чертой — прямая цитата из логотипа, где такая же
+   * линия отделяет «MSA» от разряженного «CONSULTING».
+   */
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
+  }
+
+  .eyebrow::before {
+    content: '';
+    width: 2rem;
+    height: 1px;
+    flex: none;
+    background-color: var(--color-gold);
+  }
+
+  /* Контент уроков приходит как HTML из редактора — стили задаём здесь */
+  .prose-lesson {
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    line-height: 1.75;
+    color: var(--color-ink);
+  }
+
+  .prose-lesson > * + * {
+    margin-top: 1.15em;
+  }
+
+  .prose-lesson h2 {
+    font-size: 1.5rem;
+    margin-top: 2em;
+  }
+
+  .prose-lesson h3 {
+    font-size: 1.25rem;
+    margin-top: 1.75em;
+  }
+
+  .prose-lesson ul,
+  .prose-lesson ol {
+    padding-left: 1.5em;
+  }
+
+  .prose-lesson ul {
+    list-style: disc;
+  }
+
+  .prose-lesson ol {
+    list-style: decimal;
+  }
+
+  .prose-lesson li + li {
+    margin-top: 0.4em;
+  }
+
+  .prose-lesson a {
+    color: var(--color-burgundy);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--color-gold);
+  }
+
+  .prose-lesson blockquote {
+    border-left: 3px solid var(--color-gold);
+    padding-left: 1.25em;
+    color: var(--color-ink-muted);
+  }
+
+  .prose-lesson strong {
+    font-weight: 700;
+  }
+
+  .prose-lesson code {
+    font-size: 0.9em;
+    background-color: var(--color-surface-sunk);
+    padding: 0.15em 0.4em;
+    border-radius: 3px;
+  }
+
+  .prose-lesson table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+  }
+
+  .prose-lesson th,
+  .prose-lesson td {
+    border: 1px solid var(--color-line);
+    padding: 0.6em 0.8em;
+    text-align: left;
+  }
+
+  .prose-lesson th {
+    background-color: var(--color-surface-sunk);
+    font-weight: 600;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

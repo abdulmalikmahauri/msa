@@ -1,0 +1,394 @@
+// Схема БД платформы MSA Consulting.
+//
+// Переносимость SQLite -> PostgreSQL: не используются prisma enum, массивы и
+// типы, специфичные для конкретной СУБД. Статусы хранятся строками, их
+// допустимые значения заданы константами в src/lib/domain/constants.ts.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────── Пользователи ───────────────────────────────
+
+model User {
+  id           String  @id @default(cuid())
+  email        String  @unique
+  name         String
+  // null, пока приглашение не принято и пароль не задан
+  passwordHash String?
+  // STUDENT | CURATOR | ADMIN
+  role         String  @default("STUDENT")
+  isActive     Boolean @default(true)
+
+  // Согласие на обработку персональных данных (152-ФЗ)
+  consentAcceptedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions       Session[]
+  inviteTokens   InviteToken[]
+  resetTokens    PasswordResetToken[]
+  enrollments    Enrollment[]
+  curatedCohorts CohortCurator[]
+  reviews        SubmissionReview[]
+  emailLogs      EmailLog[]
+
+  @@index([role])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  // Хранится SHA-256 от токена, сам токен живёт только в cookie
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model InviteToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ──────────────────────────────── Контент ────────────────────────────────
+
+model Course {
+  id          String  @id @default(cuid())
+  slug        String  @unique
+  title       String
+  description String  @default("")
+  isPublished Boolean @default(false)
+  // true — следующий модуль требует зачёта предыдущего. В MVP false.
+  sequentialAccess Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  modules Module[]
+  cohorts Cohort[]
+}
+
+model Module {
+  id       String @id @default(cuid())
+  courseId String
+  title    String
+  order    Int
+  // Сдвиг открытия в днях от даты старта потока
+  openOffsetDays Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons     Lesson[]
+  quiz        Quiz?
+  assignments Assignment[]
+
+  @@index([courseId, order])
+}
+
+model Lesson {
+  id          String @id @default(cuid())
+  moduleId    String
+  title       String
+  order       Int
+  contentHtml String @default("")
+  // Ссылка на внешний плеер: YouTube / VK Video / Rutube
+  videoUrl    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  module      Module             @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  attachments LessonAttachment[]
+  progress    LessonProgress[]
+
+  @@index([moduleId, order])
+}
+
+model LessonAttachment {
+  id         String @id @default(cuid())
+  lessonId   String
+  // Отображаемое имя, введённое администратором
+  fileName   String
+  // UUID-ключ в хранилище, не связан с именем файла
+  storageKey String @unique
+  mimeType   String
+  sizeBytes  Int
+
+  createdAt DateTime @default(now())
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([lessonId])
+}
+
+// ───────────────────────────────── Тесты ─────────────────────────────────
+
+model Quiz {
+  id                  String @id @default(cuid())
+  moduleId            String @unique
+  title               String
+  passingScorePercent Int    @default(70)
+  maxAttempts         Int    @default(3)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  module    Module         @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+}
+
+model QuizQuestion {
+  id     String @id @default(cuid())
+  quizId String
+  order  Int
+  text   String
+  // SINGLE | MULTIPLE | BOOLEAN
+  kind   String @default("SINGLE")
+
+  quiz    Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  options QuizOption[]
+  answers QuizAnswer[]
+
+  @@index([quizId, order])
+}
+
+model QuizOption {
+  id         String  @id @default(cuid())
+  questionId String
+  order      Int
+  text       String
+  isCorrect  Boolean @default(false)
+
+  question QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, order])
+}
+
+model QuizAttempt {
+  id            String @id @default(cuid())
+  enrollmentId  String
+  quizId        String
+  attemptNumber Int
+  scorePercent  Int    @default(0)
+  isPassed      Boolean @default(false)
+
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  enrollment Enrollment   @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  quiz       Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  answers    QuizAnswer[]
+
+  @@unique([enrollmentId, quizId, attemptNumber])
+  @@index([enrollmentId])
+}
+
+model QuizAnswer {
+  id         String  @id @default(cuid())
+  attemptId  String
+  questionId String
+  // JSON-массив id выбранных вариантов. Поиск по полю не выполняется.
+  selectedOptionIds String @default("[]")
+  isCorrect  Boolean @default(false)
+
+  attempt  QuizAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+}
+
+// ────────────────────────── Домашние задания ──────────────────────────
+
+model Assignment {
+  id              String  @id @default(cuid())
+  moduleId        String
+  title           String
+  order           Int     @default(0)
+  descriptionHtml String  @default("")
+  // Дедлайн в днях от даты старта потока
+  dueOffsetDays   Int     @default(7)
+  allowLateSubmission Boolean @default(true)
+  requiresFile        Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  module      Module       @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+
+  @@index([moduleId, order])
+}
+
+model Submission {
+  id            String @id @default(cuid())
+  enrollmentId  String
+  assignmentId  String
+  attemptNumber Int
+  textAnswer    String @default("")
+  // SUBMITTED | APPROVED | REVISION_REQUESTED
+  status        String @default("SUBMITTED")
+  isLate        Boolean @default(false)
+
+  submittedAt DateTime @default(now())
+
+  enrollment Enrollment        @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  assignment Assignment        @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  files      SubmissionFile[]
+  review     SubmissionReview?
+
+  @@unique([enrollmentId, assignmentId, attemptNumber])
+  @@index([status])
+  @@index([enrollmentId])
+}
+
+model SubmissionFile {
+  id           String @id @default(cuid())
+  submissionId String
+  fileName     String
+  storageKey   String @unique
+  mimeType     String
+  sizeBytes    Int
+
+  createdAt DateTime @default(now())
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId])
+}
+
+model SubmissionReview {
+  id           String @id @default(cuid())
+  submissionId String @unique
+  reviewerId   String
+  // APPROVED | REVISION_REQUESTED
+  verdict      String
+  comment      String @default("")
+
+  reviewedAt DateTime @default(now())
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  reviewer   User       @relation(fields: [reviewerId], references: [id])
+
+  @@index([reviewerId])
+}
+
+// ──────────────────────────────── Потоки ────────────────────────────────
+
+model Cohort {
+  id        String   @id @default(cuid())
+  courseId  String
+  title     String
+  startDate DateTime
+  isActive  Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course      Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enrollments Enrollment[]
+  curators    CohortCurator[]
+
+  @@index([courseId])
+}
+
+model CohortCurator {
+  id       String @id @default(cuid())
+  cohortId String
+  userId   String
+
+  createdAt DateTime @default(now())
+
+  cohort Cohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([cohortId, userId])
+  @@index([userId])
+}
+
+model Enrollment {
+  id       String @id @default(cuid())
+  cohortId String
+  userId   String
+  // ACTIVE | COMPLETED | WITHDRAWN
+  status   String @default("ACTIVE")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cohort       Cohort           @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonProgress LessonProgress[]
+  quizAttempts QuizAttempt[]
+  submissions  Submission[]
+
+  @@unique([cohortId, userId])
+  @@index([userId])
+}
+
+model LessonProgress {
+  id           String   @id @default(cuid())
+  enrollmentId String
+  lessonId     String
+  completedAt  DateTime @default(now())
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lesson     Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, lessonId])
+  @@index([enrollmentId])
+}
+
+// ───────────────────────────── Уведомления ─────────────────────────────
+
+// Защита от повторной отправки одного и того же письма.
+model EmailLog {
+  id     String @id @default(cuid())
+  userId String
+  // INVITE | REVIEW_DONE | DEADLINE_REMINDER | PASSWORD_RESET
+  kind   String
+  // Идентификатор объекта, к которому относится письмо (submission, assignment…)
+  refId  String @default("")
+
+  sentAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, refId])
+  @@index([userId])
+}
