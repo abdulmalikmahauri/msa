@@ -1,0 +1,29 @@
+# Caddy получает и продлевает сертификат Let's Encrypt автоматически —
+# отдельной настройки HTTPS не требуется, нужно лишь чтобы домен из
+# APP_DOMAIN указывал на этот сервер.
+
+{$APP_DOMAIN} {
+	reverse_proxy app:3000
+
+	# Заголовки безопасности приложение выставляет само (см. next.config.mjs
+	# и middleware.ts), здесь только то, что относится к самому соединению.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	# Загрузка работ студентов: лимит на размер тела запроса чуть выше
+	# ограничения приложения в 20 МБ на файл
+	request_body {
+		max_size 30MB
+	}
+
+	encode gzip zstd
+
+	log {
+		output file /data/access.log {
+			roll_size 10MB
+			roll_keep 5
+		}
+	}
+}

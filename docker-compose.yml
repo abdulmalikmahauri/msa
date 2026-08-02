@@ -1,0 +1,62 @@
+# Развёртывание на своём сервере.
+#
+# Два контейнера: приложение и Caddy перед ним. Caddy сам получает и продлевает
+# сертификат Let's Encrypt — без HTTPS платформа работать не будет, потому что
+# cookie сессии помечены Secure и браузер их просто не сохранит.
+#
+# Запуск:  docker compose up -d --build
+# Логи:    docker compose logs -f app
+# Стоп:    docker compose down
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      # Адрес, по которому платформа доступна снаружи. Из него строятся ссылки
+      # в письмах, поэтому он должен совпадать с реальным доменом.
+      APP_URL: ${APP_URL:?укажите APP_URL в файле .env рядом с docker-compose.yml}
+
+      # Наполнение демо-данными при первом старте. Для боевого стенда убрать.
+      SEED_ON_START: ${SEED_ON_START:-false}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@msa.local}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-Минкаил Ахмадов}
+
+      # Секрет для роута напоминаний о дедлайнах
+      CRON_SECRET: ${CRON_SECRET:-}
+
+      # Почта. Если не задать SMTP_HOST, письма пишутся в файл и не отправляются
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-MSA Consulting <noreply@localhost>}
+    volumes:
+      # Всё состояние платформы — база и файлы работ. Резервная копия
+      # платформы это копия этого тома.
+      - msa-data:/data
+    # Порт наружу не публикуется: снаружи доступен только Caddy
+    expose:
+      - '3000'
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?укажите APP_DOMAIN в файле .env рядом с docker-compose.yml}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+
+volumes:
+  msa-data:
+  caddy-data:
+  caddy-config:

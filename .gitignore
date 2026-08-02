@@ -30,3 +30,6 @@ prisma/seed.mjs
 
 .DS_Store
 Thumbs.db
+
+# Настройки сервера — не публиковать
+.env.server
