@@ -2,6 +2,8 @@
   "name": "msa-lms",
   "version": "0.1.0",
   "private": true,
+  "//packageManager": "Версия зафиксирована, чтобы сборка в контейнере совпадала с локальной. Без этого corepack ставит свежий pnpm, который отвергает недавно опубликованные пакеты из lockfile и валит сборку.",
+  "packageManager": "pnpm@9.15.9",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
